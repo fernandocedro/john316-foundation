@@ -1,0 +1,2 @@
+import Link from 'next/link';
+export default function Thanks(){return <div className="page-shell"><section className="page-hero"><span className="eyebrow">JOHN 3:16 FOUNDATION</span><h1>Obrigado por fazer parte.</h1><p>Recebemos seu retorno. A confirmação da doação depende do processamento do provedor de pagamento.</p><Link className="btn btn-gold" href="/">Voltar ao início</Link></section></div>}
