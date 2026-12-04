@@ -38,3 +38,9 @@ html{scroll-padding-top:84px}
 .site-header .nav-links .nav-donate:hover{background:#7a4a21;color:#fff}
 .site-header .menu-toggle{color:#29372a}
 @media(max-width:1400px){.site-header .nav-links,.site-header.is-scrolled .nav-links{background:#faf8f1;color:#29372a;box-shadow:0 8px 16px #18201920}.site-header .nav-links a{border-bottom-color:#635d2426}.site-header .nav-links .nav-donate{border:1px solid #7a4a21}}
+
+/* Larger institutional logo, preserving aspect ratio and navigation spacing. */
+.site-header .foundation-logo{width:230px;height:auto;max-height:72px;object-fit:contain}
+.footer-brand .foundation-logo{width:260px;height:auto}
+@media(max-width:680px){.site-header .foundation-logo{width:200px;max-height:62px}}
+@media(min-width:1401px) and (max-width:1500px){.site-header .nav-wrap{gap:16px}.site-header .nav-links{gap:12px}}
