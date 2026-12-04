@@ -1,0 +1,1 @@
+const fs=require('node:fs');const path=require('node:path');const source=path.join(process.cwd(),'galerias');const dest=path.join(process.cwd(),'public','galerias');if(fs.existsSync(source)){fs.mkdirSync(dest,{recursive:true});fs.cpSync(source,dest,{recursive:true});}
