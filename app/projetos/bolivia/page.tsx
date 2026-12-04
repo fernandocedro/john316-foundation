@@ -1,3 +1,8 @@
 import Link from 'next/link';
+import fs from 'node:fs';
+import path from 'node:path';
+import RegionalGallery from '@/components/RegionalGallery';
+const dirs=[""];
+const groups=()=>categories.map((name,i)=>{const url='/galerias/bolivia'+(dirs[i]?'/'+dirs[i]:'');const folder=path.join(process.cwd(),'public',url.slice(1));return {name,photos:fs.existsSync(folder)?fs.readdirSync(folder).filter(f=>/\.(webp|jpg|jpeg|png)$/i.test(f)).sort().map(f=>url+'/'+encodeURIComponent(f)):[]}});
 const categories=["Galeria geral"];
-export default function Region(){return <div className="page-shell"><section className="page-hero"><span className="eyebrow light">PROJETOS MISSIONÁRIOS</span><h1>Bolívia</h1><p>Conheça os registros das atividades missionárias nesta região.</p><Link className="btn btn-gold" href="/contribua">Apoie a missão</Link></section><section className="section"><h2>Galerias por atividade</h2><div className="partner-grid" style={{padding:0}}>{categories.map((name,i)=><article key={name}><span>{String(i+1).padStart(2,'0')}</span><h2>{name}</h2><p>Registros em preparação para publicação.</p></article>)}</div><Link className="under-link" href="/projetos">Voltar aos projetos</Link></section></div>}
+export default function Region(){return <div className="page-shell"><section className="page-hero"><span className="eyebrow light">PROJETOS MISSIONÁRIOS</span><h1>Bolívia</h1><p>Conheça os registros das atividades missionárias nesta região.</p><Link className="btn btn-gold" href="/contribua">Apoie a missão</Link></section><section className="section"><h2>Galerias por atividade</h2><RegionalGallery groups={groups()}/><Link className="under-link" href="/projetos">Voltar aos projetos</Link></section></div>}
