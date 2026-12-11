@@ -93,12 +93,12 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
         <div style={{display:'flex',gap:12,flexWrap:'wrap',marginBottom:20}}><a className={'btn '+(!live?'btn-green':'')} href={href(section||'overview','test')}>Teste</a><a className={'btn '+(live?'btn-green':'')} href={href(section||'overview','live')}>Real</a></div>
         <p className="eyebrow">{live?'Doações reais':'Ambiente de teste — sem cobrança real'}</p>
         {failed?<p role="alert">Consulta incompleta. Tente novamente antes de utilizar os indicadores.</p>:<>
-        {section!=='settings'&&<form className="donate-form" method="get" action="/admin" style={{display:'flex',flexWrap:'wrap',gap:12,alignItems:'end',margin:'20px 0',background:'white',padding:16}}>
+        {section!=='settings'&&<form className="admin-filters" method="get" action="/admin" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,150px),1fr))',gap:16,alignItems:'end',margin:'20px 0',background:'white',padding:20}}>
           <input type="hidden" name="section" value={section}/><input type="hidden" name="mode" value={live?'live':'test'}/>
-          <label>De<input type="date" name="from" defaultValue={params.from}/></label><label>Até<input type="date" name="to" defaultValue={params.to}/></label>
-          <label>Buscar<input name="q" placeholder="Nome ou e-mail" defaultValue={params.q}/></label>
-          <label>Forma<select name="method" defaultValue={params.method||''}><option value="">Todas</option><option value="card">Cartão</option><option value="pix">PIX</option></select></label>
-          <button className="btn btn-green">Filtrar</button><a href={'/admin?section='+section+'&mode='+(live?'live':'test')}>Limpar</a>
+          <label style={{display:'flex',flexDirection:'column',gap:8,minWidth:0,alignItems:'stretch'}}>De<input type="date" name="from" defaultValue={params.from}/></label><label style={{display:'flex',flexDirection:'column',gap:8,minWidth:0,alignItems:'stretch'}}>Até<input type="date" name="to" defaultValue={params.to}/></label>
+          <label style={{display:'flex',flexDirection:'column',gap:8,minWidth:0,alignItems:'stretch'}}>Buscar<input name="q" placeholder="Nome ou e-mail" defaultValue={params.q}/></label>
+          <label style={{display:'flex',flexDirection:'column',gap:8,minWidth:0,alignItems:'stretch'}}>Forma<select name="method" defaultValue={params.method||''}><option value="">Todas</option><option value="card">Cartão</option><option value="pix">PIX</option></select></label>
+          <div style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}}><button className="btn btn-green">Filtrar</button><a href={'/admin?section='+section+'&mode='+(live?'live':'test')}>Limpar</a></div>
         </form>}
         {section==='overview'&&<>
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))',gap:16,margin:'24px 0'}}>{[['Total pago',money(total)],['Doações pagas',String(paid.length)],['Doadores identificados',String(donors.size)],['Ticket médio',money(paid.length?total/paid.length:0)]].map(([label,value])=><div className="fund-card" key={label}><span className="eyebrow">{label}</span><h3 style={{marginTop:12}}>{value}</h3></div>)}</div>
