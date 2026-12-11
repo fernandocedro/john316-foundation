@@ -80,7 +80,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
   const cell={padding:12,borderBottom:'1px solid #e6e5df'};
   const csvCell=(v:unknown)=>'"'+String(v??'').replace(/^[\s\uFEFF]*[=+@-]/,m=>"'"+m).replace(/"/g,'""')+'"';
   const csv='\uFEFF'+[['Data','Doador','E-mail','Valor BRL','Forma','Frequência','Status'],...filtered.map(r=>[day(r.created_at),r.donor_name,r.donor_email,(r.amount_cents/100).toFixed(2).replace('.',','),methodName(r.payment_method),r.frequency,r.status])].map(row=>row.map(csvCell).join(';')).join('\r\n');
-  return <div className="admin-shell" style={{padding:'32px clamp(16px,3vw,48px)'}}>
+  return <div className="admin-shell" style={{padding:'clamp(112px,10vw,144px) clamp(16px,3vw,48px) 32px'}}>
     <div style={{display:'flex',flexWrap:'wrap',gap:24,alignItems:'flex-start'}}>
       <aside style={{background:'#293328',color:'#fff',padding:24,flex:'1 1 220px',maxWidth:280}}>
         <span className="eyebrow" style={{color:'#d4a05a'}}>Instituto João 3:16</span><h3 style={{color:'white',margin:'12px 0 24px'}}>Gestão administrativa</h3>
