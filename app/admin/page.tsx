@@ -7,21 +7,21 @@ import type { Metadata } from 'next';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Painel administrativo | Instituto João 3:16', robots: { index: false, follow: false } };
 
-async function authClient() {
+async function authClient(writable = false) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
   const jar = await cookies();
-  return createServerClient(url, key, { cookies: { getAll: () => jar.getAll(), setAll: (values: {name: string; value: string; options: CookieOptions}[]) => { try { values.forEach(({name,value,options}) => jar.set(name,value,options)); } catch {} } } });
+  return createServerClient(url, key, { cookies: { getAll: () => jar.getAll(), setAll: (values: {name: string; value: string; options: CookieOptions}[]) => { try { values.forEach(({name,value,options}) => jar.set(name,value,options)); } catch { if (writable) throw new Error('Session cookie write failed'); } } } });
 }
 function allowed(id: string) { return (process.env.ADMIN_USER_IDS || '').split(',').map(x=>x.trim()).includes(id); }
 async function login(form: FormData) {
   'use server';
-  const client = await authClient();
-  if (!client) redirect('/admin?error=1');
+  const client = await authClient(true);
+  if (!client) redirect('/admin?error=config');
   const {data,error} = await client.auth.signInWithPassword({email:String(form.get('email') || ''),password:String(form.get('password') || '')});
   if (error || !data.user || !allowed(data.user.id)) { await client.auth.signOut(); redirect('/admin?error=1'); }
-  redirect('/admin');
+  redirect('/admin?login=1');
 }
 async function logout() {
   'use server';
@@ -30,7 +30,7 @@ async function logout() {
   redirect('/admin');
 }
 const money = (n:number) => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n/100);
-export default async function Admin({searchParams}:{searchParams:Promise<{error?:string;mode?:string}>}) {
+export default async function Admin({searchParams}:{searchParams:Promise<{error?:string;mode?:string;login?:string}>}) {
   const params = await searchParams;
   const client = await authClient();
   const user = client ? (await client.auth.getUser()).data.user : null;
@@ -38,6 +38,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
     <span className="eyebrow">Área restrita • Instituto João 3:16</span><h2>Acesso administrativo</h2>
     <p>Entre com sua conta autorizada.</p>
     {!client && <p className="admin-warning">Autenticação indisponível.</p>}
+    {params.login && <p role="alert">A sessão não foi reconhecida após o login. Verifique se os cookies estão habilitados e se esta é a URL de testes.</p>}
     {params.error && <p role="alert">Não foi possível entrar. Confira suas credenciais e permissões.</p>}
     <form action={login} style={{display:'grid',gap:14}}><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" autoComplete="username" required/><label htmlFor="password">Senha</label><input id="password" name="password" type="password" autoComplete="current-password" required/><button className="btn btn-green" type="submit">Entrar</button></form>
     {user && <form action={logout}><button className="btn" type="submit">Sair da conta atual</button></form>}
