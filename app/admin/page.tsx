@@ -84,7 +84,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
     <div style={{display:'flex',flexWrap:'wrap',gap:24,alignItems:'flex-start'}}>
       <aside style={{background:'#293328',color:'#fff',padding:24,flex:'1 1 220px',maxWidth:280}}>
         <span className="eyebrow" style={{color:'#d4a05a'}}>Instituto João 3:16</span><h3 style={{color:'white',margin:'12px 0 24px'}}>Gestão administrativa</h3>
-        <nav aria-label="Administração" style={{display:'grid',gap:8}}>{sections.map(([id,label])=><a key={id} href={href(id)} aria-current={section===id?'page':undefined} style={{padding:12,color:'white',background:section===id?'#4a5743':'transparent',textDecoration:'none'}}>{label}</a>)}</nav>
+        <nav aria-label="Administração" style={{display:'grid',gap:8}}>{sections.map(([id,label])=><a key={id} href={href(id)} aria-current={section===id?'page':undefined} style={{padding:12,color:'white',background:section===id?'#4a5743':'transparent',textDecoration:'none'}}>{label}</a>)}<span style={{color:'#d4a05a',marginTop:16,fontSize:12,textTransform:'uppercase'}}>Conteúdo do site</span><a href="/" style={{padding:12,color:'white',textDecoration:'none'}}>Editor visual de páginas</a><a href="/admin/midias" style={{padding:12,color:'white',textDecoration:'none'}}>Biblioteca de mídias</a></nav>
         <form action={logout}><button className="btn btn-gold" style={{marginTop:24,width:'100%'}}>Sair</button></form>
       </aside>
       <main style={{flex:'5 1 320px',minWidth:0}}>
