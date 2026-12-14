@@ -2,7 +2,8 @@
 import {useState,useEffect} from 'react';
 import Link from 'next/link';
 import {ArrowUpRight,ChevronLeft,ChevronRight,Pause,Play} from 'lucide-react';
-import {T,useLanguage} from '@/components/Language';
+import {useLanguage} from '@/components/Language';
+import {CmsText as T} from '@/components/CmsText';
 const slides=[
 {label:'MALAWI · ÁFRICA',title:'Onde o amor transforma vidas.',desc:'Levando educação, acolhimento e esperança às crianças e comunidades do Malawi.',cta:'Conheça a missão no Malawi',href:'/onde-estamos#africa',image:'/banner-malawi.webp'},
 {label:'AMAZONAS · BRASIL',title:'A fé que atravessa rios.',desc:'Compartilhando o Evangelho e servindo comunidades ribeirinhas no coração da Amazônia.',cta:'Conheça a missão no Amazonas',href:'/onde-estamos#amazonas',image:'/banner-amazonas.webp'},
