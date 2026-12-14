@@ -3,8 +3,10 @@ import {CmsText as T} from '@/components/CmsText';
 import {useState,useEffect} from 'react';
 type Group={name:string;photos:string[]};
 type Region={cover?:string;id:string;name:string;label:string;groups:Group[]};
-export default function MissionAlbums({regions}:{regions:Region[]}){
+export default function MissionAlbums({regions:original}:{regions:Region[]}){
 
+const [regions,setRegions]=useState(original);
+useEffect(()=>{fetch('/api/cms/galleries',{cache:'no-store'}).then(r=>r.json()).then((extra:Region[])=>{if(!Array.isArray(extra))return;const merged=original.map(r=>({...r,groups:r.groups.map(g=>({...g,photos:[...g.photos]}))}));for(const r of extra){const existing=merged.find(x=>x.id===r.id);if(!existing){merged.push(r);continue}for(const g of r.groups){const group=existing.groups.find(x=>x.name===g.name);if(group)group.photos=[...new Set([...group.photos,...g.photos])];else existing.groups.push(g)}}setRegions(merged)}).catch(()=>{})},[original]);
 const [selected,setSelected]=useState<string|null>(null);
 const [category,setCategory]=useState(0);
 const [photo,setPhoto]=useState<number|null>(null);
