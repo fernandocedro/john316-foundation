@@ -1,0 +1,1 @@
+import type {Metadata} from 'next';import Activate from './Activate';export const metadata:Metadata={title:'Ativar conta | Instituto João 3:16',robots:{index:false,follow:false}};export default function Page(){return <div className="admin-shell" style={{padding:'140px 16px 60px'}}><Activate/></div>}
