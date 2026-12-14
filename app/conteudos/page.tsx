@@ -1,0 +1,1 @@
+import MediumNews from '@/components/MediumNews';import {CmsText as T} from '@/components/CmsText';export default function NewsPage(){return <div className="page-shell"><section className="page-hero"><span className="eyebrow">INSTITUTO JOÃO 3:16</span><h1><T>Notícias e artigos</T></h1><p><T>Histórias, notícias e testemunhos da missão.</T></p></section><MediumNews/></div>}

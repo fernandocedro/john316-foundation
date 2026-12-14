@@ -1,0 +1,1 @@
+export const mediumProfile='https://medium.com/@joao316foundation';export type Article={id:string;title:string;url:string;date:string;summary:string;image:string};export type NewsSettings={hidden:string[];featured:string[];homeCount:number};export const newsDefaults:NewsSettings={hidden:[],featured:[],homeCount:3};
