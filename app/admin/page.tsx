@@ -1,3 +1,4 @@
+import BannerAdmin from '@/components/BannerAdmin';
 import VideoAdmin from '@/components/VideoAdmin';
 import MediaAdmin from '@/components/MediaAdmin';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
@@ -61,7 +62,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
   }
   const day=(d:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(d));
   const sections=[['overview','Visão geral'],['donations','Doações'],['donors','Doadores'],['recurring','Recorrências'],['reports','Relatórios'],['settings','Configurações']];
-  const section=params.section==='videos'?'videos':params.section==='media'?'media':sections.some(s=>s[0]===params.section)?params.section:'overview';
+  const section=params.section==='banners'?'banners':params.section==='videos'?'videos':params.section==='media'?'media':sections.some(s=>s[0]===params.section)?params.section:'overview';
   const filtered=rows.filter(r=>(!params.from||day(r.created_at)>=params.from)&&(!params.to||day(r.created_at)<=params.to)&&(!params.method||r.payment_method===params.method)&&(!params.q||((r.donor_name||'')+' '+(r.donor_email||'')).toLowerCase().includes(params.q.toLowerCase())));
   const paid=filtered.filter(r=>r.status==='paid');
   const total=paid.reduce((s,r)=>s+r.amount_cents,0);
@@ -86,13 +87,13 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
     <div style={{display:'flex',flexWrap:'wrap',gap:24,alignItems:'flex-start'}}>
       <aside style={{background:'#293328',color:'#fff',padding:24,flex:'1 1 220px',maxWidth:280}}>
         <span className="eyebrow" style={{color:'#d4a05a'}}>Instituto João 3:16</span><h3 style={{color:'white',margin:'12px 0 24px'}}>Gestão administrativa</h3>
-        <nav aria-label="Administração" style={{display:'grid',gap:8}}>{sections.map(([id,label])=><a key={id} href={href(id)} aria-current={section===id?'page':undefined} style={{padding:12,color:'white',background:section===id?'#4a5743':'transparent',textDecoration:'none'}}>{label}</a>)}<span style={{color:'#d4a05a',marginTop:16,fontSize:12,textTransform:'uppercase'}}>Conteúdo do site</span><a href="/" style={{padding:12,color:'white',textDecoration:'none'}}>Editor visual de páginas</a><a href={href('media')} aria-current={section==='media'?'page':undefined} style={{padding:12,color:'white',background:section==='media'?'#4a5743':'transparent',textDecoration:'none'}}>Biblioteca de mídias</a><a href={href('videos')} aria-current={section==='videos'?'page':undefined} style={{padding:12,color:'white',background:section==='videos'?'#4a5743':'transparent',textDecoration:'none'}}>Vídeos</a></nav>
+        <nav aria-label="Administração" style={{display:'grid',gap:8}}>{sections.map(([id,label])=><a key={id} href={href(id)} aria-current={section===id?'page':undefined} style={{padding:12,color:'white',background:section===id?'#4a5743':'transparent',textDecoration:'none'}}>{label}</a>)}<span style={{color:'#d4a05a',marginTop:16,fontSize:12,textTransform:'uppercase'}}>Conteúdo do site</span><a href="/" style={{padding:12,color:'white',textDecoration:'none'}}>Editor visual de páginas</a><a href={href('media')} aria-current={section==='media'?'page':undefined} style={{padding:12,color:'white',background:section==='media'?'#4a5743':'transparent',textDecoration:'none'}}>Biblioteca de mídias</a><a href={href('videos')} aria-current={section==='videos'?'page':undefined} style={{padding:12,color:'white',background:section==='videos'?'#4a5743':'transparent',textDecoration:'none'}}>Vídeos</a><a href={href('banners')} style={{padding:12,color:'white',background:section==='banners'?'#4a5743':'transparent',textDecoration:'none'}}>Banners e carrossel</a></nav>
         <form action={logout}><button className="btn btn-gold" style={{marginTop:24,width:'100%'}}>Sair</button></form>
       </aside>
       <main style={{flex:'5 1 320px',minWidth:0}}>
         <span className="eyebrow">Área da equipe • Instituto João 3:16</span>
-        <h1 style={{fontSize:'clamp(32px,5vw,54px)',margin:'12px 0'}}>{section==='videos'?'Gerenciamento de vídeos':section==='media'?'Biblioteca de mídias':sections.find(s=>s[0]===section)?.[1]}</h1>
-        {section==='videos'?<VideoAdmin/>:section==='media'?<MediaAdmin/>:<><div style={{display:'flex',gap:12,flexWrap:'wrap',marginBottom:20}}><a className={'btn '+(!live?'btn-green':'')} href={href(section||'overview','test')}>Teste</a><a className={'btn '+(live?'btn-green':'')} href={href(section||'overview','live')}>Real</a></div>
+        <h1 style={{fontSize:'clamp(32px,5vw,54px)',margin:'12px 0'}}>{section==='banners'?'Banners e carrossel':section==='videos'?'Gerenciamento de vídeos':section==='media'?'Biblioteca de mídias':sections.find(s=>s[0]===section)?.[1]}</h1>
+        {section==='banners'?<BannerAdmin/>:section==='videos'?<VideoAdmin/>:section==='media'?<MediaAdmin/>:<><div style={{display:'flex',gap:12,flexWrap:'wrap',marginBottom:20}}><a className={'btn '+(!live?'btn-green':'')} href={href(section||'overview','test')}>Teste</a><a className={'btn '+(live?'btn-green':'')} href={href(section||'overview','live')}>Real</a></div>
         <p className="eyebrow">{live?'Doações reais':'Ambiente de teste — sem cobrança real'}</p>
         {failed?<p role="alert">Consulta incompleta. Tente novamente antes de utilizar os indicadores.</p>:<>
         {section!=='settings'&&<form className="admin-filters" method="get" action="/admin" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,150px),1fr))',gap:16,alignItems:'end',margin:'20px 0',background:'white',padding:20}}>
