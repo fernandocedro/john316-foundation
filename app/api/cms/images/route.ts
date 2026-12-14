@@ -1,3 +1,4 @@
+import {can} from '@/lib/access-server';
 import {NextResponse} from 'next/server';
 import {createServerClient} from '@supabase/ssr';
 import {createClient} from '@supabase/supabase-js';
@@ -12,7 +13,7 @@ async function context(){
  const auth=createServerClient(url,pub,{cookies:{getAll:()=>jar.getAll(),setAll:()=>{}}});
  const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data}=await auth.auth.getUser();
- const admin=!!data.user&&(process.env.ADMIN_USER_IDS||'').split(',').map(x=>x.trim()).includes(data.user.id);
+ const admin=!!data.user&&await can(data.user.id,'editor');
  return {db,admin};
 }
 export async function GET(){try{const c=await context();if(!c)return response({rows:[],ready:false});const {data,error}=await c.db.from('cms_image_slots').select('slot_key,media_id,position_x,position_y,zoom,cms_media(file_url,alt_text)');return response({rows:data||[],ready:!error})}catch{return response({rows:[],ready:false})}}

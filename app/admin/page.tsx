@@ -1,3 +1,4 @@
+import {owner,permissions} from '@/lib/access-server';import type {Permission} from '@/lib/access';import TeamAdmin from '@/components/TeamAdmin';import {ShieldCheck} from 'lucide-react';
 import NewsAdmin from '@/components/NewsAdmin';import {Newspaper} from 'lucide-react';
 import {LayoutDashboard,HeartHandshake,Users,Repeat,FileBarChart,Settings,Pencil,Images,Video,Image,Files,Menu,Globe,ChevronDown,Wallet,FolderOpen} from 'lucide-react';
 import SiteSettingsAdmin from '@/components/SiteSettingsAdmin';
@@ -21,13 +22,13 @@ async function authClient(writable = false) {
   const jar = await cookies();
   return createServerClient(url, key, { cookies: { getAll: () => jar.getAll(), setAll: (values: {name: string; value: string; options: CookieOptions}[]) => { try { values.forEach(({name,value,options}) => jar.set(name,value,options)); } catch { if (writable) throw new Error('Session cookie write failed'); } } } });
 }
-function allowed(id: string) { return (process.env.ADMIN_USER_IDS || '').split(',').map(x=>x.trim()).includes(id); }
+async function allowed(id:string){return owner(id)||(await permissions(id)).length>0}
 async function login(form: FormData) {
   'use server';
   const client = await authClient(true);
   if (!client) redirect('/admin?error=config');
   const {data,error} = await client.auth.signInWithPassword({email:String(form.get('email') || ''),password:String(form.get('password') || '')});
-  if (error || !data.user || !allowed(data.user.id)) { await client.auth.signOut(); redirect('/admin?error=1'); }
+  if (error || !data.user || !(await allowed(data.user.id))) { await client.auth.signOut(); redirect('/admin?error=1'); }
   redirect('/admin?login=1');
 }
 async function logout() {
@@ -41,7 +42,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
   const params = await searchParams;
   const client = await authClient();
   const user = client ? (await client.auth.getUser()).data.user : null;
-  if (!user || !allowed(user.id)) return <div className="admin-shell"><div className="donate-form" style={{maxWidth:480,margin:'auto',background:'white'}}>
+  if (!user || !(await allowed(user.id))) return <div className="admin-shell"><div className="donate-form" style={{maxWidth:480,margin:'auto',background:'white'}}>
     <span className="eyebrow">Área restrita • Instituto João 3:16</span><h2>Acesso administrativo</h2>
     <p>Entre com sua conta autorizada.</p>
     {!client && <p className="admin-warning">Autenticação indisponível.</p>}
@@ -50,6 +51,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
     <form action={login} style={{display:'grid',gap:14}}><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" autoComplete="username" required/><label htmlFor="password">Senha</label><input id="password" name="password" type="password" autoComplete="current-password" required/><button className="btn btn-green" type="submit">Entrar</button></form>
     {user && <form action={logout}><button className="btn" type="submit">Sair da conta atual</button></form>}
   </div></div>;
+  const grants=await permissions(user.id);const superadmin=owner(user.id);const access=(id:string)=>id==='team'?superadmin:['overview','donations','donors','recurring','reports','settings'].includes(id)?grants.includes('finance'):grants.includes(id as Permission);const choices=['overview','donations','donors','recurring','reports','settings','editor','media','videos','banners','pages','menus','news','site-settings','team'];const selected=params.section||choices.find(access)||'';if(!choices.includes(selected)||!access(selected))return <div className="admin-shell"><p>Acesso não autorizado.</p><a href="/admin">Voltar ao painel</a><form action={logout}><button>Sair</button></form></div>;if(selected==='editor')redirect('/');
   const live = params.mode === 'live' || (params.mode !== 'test' && process.env.VERCEL_ENV === 'production');
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -58,7 +60,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
   type Donation = {id:string; donor_name:string|null; donor_email:string|null; amount_cents:number; status:string; frequency:string; payment_method:string|null; created_at:string};
   const rows: Donation[] = [];
   let failed = false;
-  for(let offset=0;;offset+=500){
+  for(let offset=0;grants.includes('finance')&&['overview','donations','donors','recurring','reports'].includes(selected);offset+=500){
     const {data,error} = await db.from('donations').select('id,donor_name,donor_email,amount_cents,status,frequency,payment_method,created_at').eq('livemode',live).order('created_at',{ascending:false}).order('id').range(offset,offset+499);
     if(error){failed=true;break;}
     rows.push(...(data || []));
@@ -66,7 +68,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
   }
   const day=(d:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(d));
   const sections=[['overview','Visão geral'],['donations','Doações'],['donors','Doadores'],['recurring','Recorrências'],['reports','Relatórios'],['settings','Configurações']];
-  const section=params.section==='news'?'news':params.section==='site-settings'?'site-settings':params.section==='pages'?'pages':params.section==='menus'?'menus':params.section==='banners'?'banners':params.section==='videos'?'videos':params.section==='media'?'media':sections.some(s=>s[0]===params.section)?params.section:'overview';
+  const section=selected;
   const filtered=rows.filter(r=>(!params.from||day(r.created_at)>=params.from)&&(!params.to||day(r.created_at)<=params.to)&&(!params.method||r.payment_method===params.method)&&(!params.q||((r.donor_name||'')+' '+(r.donor_email||'')).toLowerCase().includes(params.q.toLowerCase())));
   const paid=filtered.filter(r=>r.status==='paid');
   const total=paid.reduce((s,r)=>s+r.amount_cents,0);
@@ -91,13 +93,13 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
     <div style={{display:'flex',flexWrap:'wrap',gap:24,alignItems:'flex-start'}}>
       <aside style={{background:'#293328',color:'#fff',padding:24,flex:'1 1 220px',maxWidth:280}}>
         <span className="eyebrow" style={{color:'#d4a05a'}}>Instituto João 3:16</span><h3 style={{color:'white',margin:'12px 0 24px'}}>Painel administrativo</h3>
-        <nav aria-label="Administração" className="admin-accordion"><style>{'.admin-accordion{display:grid;gap:12px}.admin-accordion details{border-bottom:1px solid #ffffff20;padding-bottom:8px}.admin-accordion summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px 4px;color:#d4a05a;font-weight:600;list-style:none}.admin-accordion summary::-webkit-details-marker{display:none}.admin-accordion summary .chevron{margin-left:auto;transition:transform .2s}.admin-accordion details[open] summary .chevron{transform:rotate(180deg)}.admin-accordion a{display:flex;align-items:center;gap:10px;padding:11px 10px;color:white;text-decoration:none;border-radius:5px;font-size:14px}.admin-accordion a:hover,.admin-accordion a[aria-current=page]{background:#4a5743}.admin-accordion a svg{flex-shrink:0}.admin-accordion summary:focus-visible,.admin-accordion a:focus-visible{outline:2px solid #d4a05a;outline-offset:2px}'}</style><details name="admin-navigation"><summary><Wallet size={19}/>Gestão administrativa<ChevronDown className="chevron" size={16}/></summary>{[{id:'overview',label:'Visão geral',Icon:LayoutDashboard},{id:'donations',label:'Doações',Icon:HeartHandshake},{id:'donors',label:'Doadores',Icon:Users},{id:'recurring',label:'Recorrências',Icon:Repeat},{id:'reports',label:'Relatórios',Icon:FileBarChart},{id:'settings',label:'Configurações',Icon:Settings}].map(({id,label,Icon})=><a key={id} href={href(id)} aria-current={section===id?'page':undefined}><Icon size={18}/>{label}</a>)}</details><details name="admin-navigation"><summary><FolderOpen size={19}/>Conteúdo do site<ChevronDown className="chevron" size={16}/></summary>{[{id:'editor',label:'Editor visual de páginas',Icon:Pencil},{id:'media',label:'Biblioteca de mídias',Icon:Images},{id:'videos',label:'Vídeos',Icon:Video},{id:'banners',label:'Banners e carrossel',Icon:Image},{id:'pages',label:'Páginas',Icon:Files},{id:'menus',label:'Menus e navegação',Icon:Menu},{id:'site-settings',label:'Configurações do site',Icon:Globe}].map(({id,label,Icon})=><a key={id} href={id==='editor'?'/':href(id)} aria-current={section===id?'page':undefined}><Icon size={18}/>{label}</a>)}</details><details name="admin-navigation"><summary><Newspaper size={19}/>Blog e publicações<ChevronDown className="chevron" size={16}/></summary><a href="https://medium.com/new-story" target="_blank" rel="noopener noreferrer"><Pencil size={18}/>Notícias ↗</a><a href={href('news')} aria-current={section==='news'?'page':undefined}><Newspaper size={18}/>Sincronizar e gerenciar notícias</a></details></nav>
+        <nav aria-label="Administração" className="admin-accordion"><style>{'.admin-accordion{display:grid;gap:12px}.admin-accordion details{border-bottom:1px solid #ffffff20;padding-bottom:8px}.admin-accordion summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:12px 4px;color:#d4a05a;font-weight:600;list-style:none}.admin-accordion summary::-webkit-details-marker{display:none}.admin-accordion summary .chevron{margin-left:auto;transition:transform .2s}.admin-accordion details[open] summary .chevron{transform:rotate(180deg)}.admin-accordion a{display:flex;align-items:center;gap:10px;padding:11px 10px;color:white;text-decoration:none;border-radius:5px;font-size:14px}.admin-accordion a:hover,.admin-accordion a[aria-current=page]{background:#4a5743}.admin-accordion a svg{flex-shrink:0}.admin-accordion summary:focus-visible,.admin-accordion a:focus-visible{outline:2px solid #d4a05a;outline-offset:2px}'}</style><details name="admin-navigation"><summary><Wallet size={19}/>Gestão administrativa<ChevronDown className="chevron" size={16}/></summary>{[{id:'overview',label:'Visão geral',Icon:LayoutDashboard},{id:'donations',label:'Doações',Icon:HeartHandshake},{id:'donors',label:'Doadores',Icon:Users},{id:'recurring',label:'Recorrências',Icon:Repeat},{id:'reports',label:'Relatórios',Icon:FileBarChart},{id:'settings',label:'Configurações',Icon:Settings},{id:'team',label:'Usuários e permissões',Icon:ShieldCheck}].filter(({id})=>access(id)).map(({id,label,Icon})=><a key={id} href={href(id)} aria-current={section===id?'page':undefined}><Icon size={18}/>{label}</a>)}</details><details name="admin-navigation"><summary><FolderOpen size={19}/>Conteúdo do site<ChevronDown className="chevron" size={16}/></summary>{[{id:'editor',label:'Editor visual de páginas',Icon:Pencil},{id:'media',label:'Biblioteca de mídias',Icon:Images},{id:'videos',label:'Vídeos',Icon:Video},{id:'banners',label:'Banners e carrossel',Icon:Image},{id:'pages',label:'Páginas',Icon:Files},{id:'menus',label:'Menus e navegação',Icon:Menu},{id:'site-settings',label:'Configurações do site',Icon:Globe}].filter(({id})=>access(id)).map(({id,label,Icon})=><a key={id} href={id==='editor'?'/':href(id)} aria-current={section===id?'page':undefined}><Icon size={18}/>{label}</a>)}</details><details name="admin-navigation"><summary><Newspaper size={19}/>Blog e publicações<ChevronDown className="chevron" size={16}/></summary>{access("news")&&<><a href="https://medium.com/new-story" target="_blank" rel="noopener noreferrer"><Pencil size={18}/>Notícias ↗</a><a href={href('news')} aria-current={section==='news'?'page':undefined}><Newspaper size={18}/>Sincronizar e gerenciar notícias</a></>}</details></nav>
         <form action={logout}><button className="btn btn-gold" style={{marginTop:24,width:'100%'}}>Sair</button></form>
       </aside>
       <main style={{flex:'5 1 320px',minWidth:0}}>
         <span className="eyebrow">Área da equipe • Instituto João 3:16</span>
-        <h1 style={{fontSize:'clamp(32px,5vw,54px)',margin:'12px 0'}}>{section==='news'?'Notícias e artigos':section==='site-settings'?'Configurações do site':section==='pages'?'Páginas':section==='menus'?'Menus e navegação':section==='banners'?'Banners e carrossel':section==='videos'?'Gerenciamento de vídeos':section==='media'?'Biblioteca de mídias':sections.find(s=>s[0]===section)?.[1]}</h1>
-        {section==='news'?<NewsAdmin/>:section==='site-settings'?<SiteSettingsAdmin/>:section==='pages'||section==='menus'?<PagesAdmin key={section} mode={section}/>:section==='banners'?<BannerAdmin/>:section==='videos'?<VideoAdmin/>:section==='media'?<MediaAdmin/>:<><div style={{display:'flex',gap:12,flexWrap:'wrap',marginBottom:20}}><a className={'btn '+(!live?'btn-green':'')} href={href(section||'overview','test')}>Teste</a><a className={'btn '+(live?'btn-green':'')} href={href(section||'overview','live')}>Real</a></div>
+        <h1 style={{fontSize:'clamp(32px,5vw,54px)',margin:'12px 0'}}>{section==='team'?'Usuários e permissões':section==='news'?'Notícias e artigos':section==='site-settings'?'Configurações do site':section==='pages'?'Páginas':section==='menus'?'Menus e navegação':section==='banners'?'Banners e carrossel':section==='videos'?'Gerenciamento de vídeos':section==='media'?'Biblioteca de mídias':sections.find(s=>s[0]===section)?.[1]}</h1>
+        {section==='team'?<TeamAdmin/>:section==='news'?<NewsAdmin/>:section==='site-settings'?<SiteSettingsAdmin/>:section==='pages'||section==='menus'?<PagesAdmin key={section} mode={section}/>:section==='banners'?<BannerAdmin/>:section==='videos'?<VideoAdmin/>:section==='media'?<MediaAdmin/>:<><div style={{display:'flex',gap:12,flexWrap:'wrap',marginBottom:20}}><a className={'btn '+(!live?'btn-green':'')} href={href(section||'overview','test')}>Teste</a><a className={'btn '+(live?'btn-green':'')} href={href(section||'overview','live')}>Real</a></div>
         <p className="eyebrow">{live?'Doações reais':'Ambiente de teste — sem cobrança real'}</p>
         {failed?<p role="alert">Consulta incompleta. Tente novamente antes de utilizar os indicadores.</p>:<>
         {section!=='settings'&&<form className="admin-filters" method="get" action="/admin" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,150px),1fr))',gap:16,alignItems:'end',margin:'20px 0',background:'white',padding:20}}>

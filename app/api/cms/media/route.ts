@@ -1,3 +1,4 @@
+import {can} from '@/lib/access-server';
 import {NextResponse} from 'next/server';
 import {createServerClient} from '@supabase/ssr';
 import {createClient} from '@supabase/supabase-js';
@@ -13,7 +14,7 @@ async function context(){
  const auth=createServerClient(url,pub,{cookies:{getAll:()=>jar.getAll(),setAll:()=>{}}});
  const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data}=await auth.auth.getUser();
- const admin=!!data.user&&(process.env.ADMIN_USER_IDS||'').split(',').map(x=>x.trim()).includes(data.user.id);
+ const admin=!!data.user&&await can(data.user.id,'media');
  return {db,admin};
 }
 export async function GET(){try{const c=await context();if(!c?.admin)return response({error:'Acesso negado'},403);const [r,g,m]=await Promise.all([c.db.from('cms_regions').select('*').order('sort_order'),c.db.from('cms_categories').select('*').order('sort_order'),c.db.from('cms_media').select('*').order('created_at',{ascending:false}).limit(1000)]);if(r.error||g.error||m.error)return response({error:'Banco indisponível'},503);return response({regions:r.data,categories:g.data,media:m.data});}catch{return response({error:'Falha ao consultar'},500)}}

@@ -1,3 +1,4 @@
+import {can} from '@/lib/access-server';
 import {NextResponse} from 'next/server';
 import {createServerClient} from '@supabase/ssr';
 import {createClient} from '@supabase/supabase-js';
@@ -13,7 +14,7 @@ async function context(){
  const auth=createServerClient(url,pub,{cookies:{getAll:()=>jar.getAll(),setAll:()=>{}}});
  const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data}=await auth.auth.getUser();
- const admin=!!data.user&&(process.env.ADMIN_USER_IDS||'').split(',').map(x=>x.trim()).includes(data.user.id);
+ const admin=!!data.user&&await can(data.user.id,'videos');
  return {db,admin};
 }
 function youtube(value:string){try{const u=new URL(value);if(u.protocol!=='https:'&&u.protocol!=='http:')return null;const h=u.hostname.toLowerCase();const p=u.pathname.split('/').filter(Boolean);const id=h==='youtu.be'?p[0]:['youtube.com','www.youtube.com','m.youtube.com'].includes(h)?(p[0]==='watch'?u.searchParams.get('v'):['shorts','live','embed'].includes(p[0])?p[1]:null):null;return id&&/^[A-Za-z0-9_-]{11}$/.test(id)?id:null}catch{return null}}
