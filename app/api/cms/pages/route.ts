@@ -1,0 +1,20 @@
+import {NextResponse} from 'next/server';
+import {createServerClient} from '@supabase/ssr';
+import {createClient} from '@supabase/supabase-js';
+import {cookies} from 'next/headers';
+import {defaults,reserved,safeLink,youtube,type Page,type Menus} from '@/lib/cms-pages';
+export const dynamic='force-dynamic';
+const response=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
+async function context(){
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL, pub=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, secret=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ if(!url||!pub||!secret)return null;
+ const jar=await cookies();
+ const auth=createServerClient(url,pub,{cookies:{getAll:()=>jar.getAll(),setAll:()=>{}}});
+ const db=createClient(url,secret,{auth:{persistSession:false,autoRefreshToken:false}});
+ const {data}=await auth.auth.getUser();
+ const admin=!!data.user&&(process.env.ADMIN_USER_IDS||'').split(',').map(x=>x.trim()).includes(data.user.id);
+ return {db,admin};
+}
+export async function GET(req:Request){try{const c=await context();if(!c)return response({error:'Banco indisponível'},503);const admin=new URL(req.url).searchParams.get('admin')==='1';if(admin&&!c.admin)return response({error:'Acesso negado'},403);let q=c.db.from('cms_pages').select('*');if(!admin)q=q.eq('published',true);const [p,m]=await Promise.all([q,c.db.from('cms_navigation').select('menus').eq('id',1).maybeSingle()]);if(p.error||m.error)return response({error:'Execute o SQL de páginas e menus.'},503);return response({pages:p.data||[],menus:m.data?.menus||defaults})}catch{return response({error:'Banco indisponível'},503)}}
+const str=(v:unknown,n:number)=>typeof v==='string'&&v.length<=n;
+export async function POST(req:Request){try{if(req.headers.get('origin')!==new URL(req.url).origin)return response({error:'Origem inválida'},403);const c=await context();if(!c?.admin)return response({error:'Acesso negado'},403);const f=await req.json();if(f.action==='page'){const p=f.page as Page;if(!p||!str(p.slug,80)||! /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p.slug)||reserved.has(p.slug)||!str(p.title,200)||!p.title.trim()||!str(p.description,500)||typeof p.published!=='boolean'||!Array.isArray(p.blocks)||p.blocks.length>80)return response({error:'Confira título e URL. Não use URL existente.'},400);for(const b of p.blocks){if(!b||!str(b.id,80)||!['heading','text','image','split','video','button','divider'].includes(b.type)||!str(b.text,20000)||!str(b.alt,500)||!str(b.image,1000)||!str(b.href,1000))return response({error:'Bloco inválido'},400);if(b.image){const {data}=await c.db.from('cms_media').select('id').eq('file_url',b.image).neq('title','[EXCLUÍDA]').limit(1);if(!data?.length)return response({error:'Imagem não encontrada'},400)}if(b.type==='button'&&!safeLink(b.href)||b.type==='video'&&!youtube(b.href))return response({error:'Link inválido'},400)}const {error}=await c.db.from('cms_pages').upsert({slug:p.slug,title:p.title,description:p.description,published:p.published,blocks:p.blocks});return error?response({error:'Falha ao salvar página'},503):response({ok:true})}if(f.action==='menus'){const menus=f.menus as Menus;for(const k of ['header','explore','participate','donate'] as const){const list=menus?.[k];if(!Array.isArray(list)||list.length>50||(k==='donate'&&list.length>1))return response({error:'Menu inválido'},400);if(new Set(list.map(i=>i.id)).size!==list.length)return response({error:'Itens duplicados'},400);for(const i of list){if(!str(i.id,80)||!str(i.label,100)||!i.label.trim()||!safeLink(i.href)||typeof i.visible!=='boolean'||!str(i.parent,80)||(i.parent&&(k!=='header'||!list.some(p=>p.id===i.parent&&!p.parent))))return response({error:'Confira nomes, links e submenus'},400)}}const {error}=await c.db.from('cms_navigation').upsert({id:1,menus});return error?response({error:'Falha ao salvar menus'},503):response({ok:true})}return response({error:'Ação inválida'},400)}catch{return response({error:'Falha ao salvar'},500)}}
