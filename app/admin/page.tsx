@@ -1,3 +1,4 @@
+import MediaAdmin from '@/components/MediaAdmin';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
@@ -59,7 +60,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
   }
   const day=(d:string)=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(d));
   const sections=[['overview','Visão geral'],['donations','Doações'],['donors','Doadores'],['recurring','Recorrências'],['reports','Relatórios'],['settings','Configurações']];
-  const section=sections.some(s=>s[0]===params.section)?params.section:'overview';
+  const section=params.section==='media'?'media':sections.some(s=>s[0]===params.section)?params.section:'overview';
   const filtered=rows.filter(r=>(!params.from||day(r.created_at)>=params.from)&&(!params.to||day(r.created_at)<=params.to)&&(!params.method||r.payment_method===params.method)&&(!params.q||((r.donor_name||'')+' '+(r.donor_email||'')).toLowerCase().includes(params.q.toLowerCase())));
   const paid=filtered.filter(r=>r.status==='paid');
   const total=paid.reduce((s,r)=>s+r.amount_cents,0);
@@ -84,13 +85,13 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
     <div style={{display:'flex',flexWrap:'wrap',gap:24,alignItems:'flex-start'}}>
       <aside style={{background:'#293328',color:'#fff',padding:24,flex:'1 1 220px',maxWidth:280}}>
         <span className="eyebrow" style={{color:'#d4a05a'}}>Instituto João 3:16</span><h3 style={{color:'white',margin:'12px 0 24px'}}>Gestão administrativa</h3>
-        <nav aria-label="Administração" style={{display:'grid',gap:8}}>{sections.map(([id,label])=><a key={id} href={href(id)} aria-current={section===id?'page':undefined} style={{padding:12,color:'white',background:section===id?'#4a5743':'transparent',textDecoration:'none'}}>{label}</a>)}<span style={{color:'#d4a05a',marginTop:16,fontSize:12,textTransform:'uppercase'}}>Conteúdo do site</span><a href="/" style={{padding:12,color:'white',textDecoration:'none'}}>Editor visual de páginas</a><a href="/admin/midias" style={{padding:12,color:'white',textDecoration:'none'}}>Biblioteca de mídias</a></nav>
+        <nav aria-label="Administração" style={{display:'grid',gap:8}}>{sections.map(([id,label])=><a key={id} href={href(id)} aria-current={section===id?'page':undefined} style={{padding:12,color:'white',background:section===id?'#4a5743':'transparent',textDecoration:'none'}}>{label}</a>)}<span style={{color:'#d4a05a',marginTop:16,fontSize:12,textTransform:'uppercase'}}>Conteúdo do site</span><a href="/" style={{padding:12,color:'white',textDecoration:'none'}}>Editor visual de páginas</a><a href={href('media')} aria-current={section==='media'?'page':undefined} style={{padding:12,color:'white',background:section==='media'?'#4a5743':'transparent',textDecoration:'none'}}>Biblioteca de mídias</a></nav>
         <form action={logout}><button className="btn btn-gold" style={{marginTop:24,width:'100%'}}>Sair</button></form>
       </aside>
       <main style={{flex:'5 1 320px',minWidth:0}}>
         <span className="eyebrow">Área da equipe • Instituto João 3:16</span>
-        <h1 style={{fontSize:'clamp(32px,5vw,54px)',margin:'12px 0'}}>{sections.find(s=>s[0]===section)?.[1]}</h1>
-        <div style={{display:'flex',gap:12,flexWrap:'wrap',marginBottom:20}}><a className={'btn '+(!live?'btn-green':'')} href={href(section||'overview','test')}>Teste</a><a className={'btn '+(live?'btn-green':'')} href={href(section||'overview','live')}>Real</a></div>
+        <h1 style={{fontSize:'clamp(32px,5vw,54px)',margin:'12px 0'}}>{section==='media'?'Biblioteca de mídias':sections.find(s=>s[0]===section)?.[1]}</h1>
+        {section==='media'?<MediaAdmin/>:<><div style={{display:'flex',gap:12,flexWrap:'wrap',marginBottom:20}}><a className={'btn '+(!live?'btn-green':'')} href={href(section||'overview','test')}>Teste</a><a className={'btn '+(live?'btn-green':'')} href={href(section||'overview','live')}>Real</a></div>
         <p className="eyebrow">{live?'Doações reais':'Ambiente de teste — sem cobrança real'}</p>
         {failed?<p role="alert">Consulta incompleta. Tente novamente antes de utilizar os indicadores.</p>:<>
         {section!=='settings'&&<form className="admin-filters" method="get" action="/admin" style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,150px),1fr))',gap:16,alignItems:'end',margin:'20px 0',background:'white',padding:20}}>
@@ -109,6 +110,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
         {section==='reports'&&<div className="fund-card"><h3>Relatório de contribuições</h3><p>{filtered.length} registros no filtro selecionado.</p><a className="btn btn-green" download={'doacoes-'+(live?'reais':'teste')+'.csv'} href={'data:text/csv;charset=utf-8,'+encodeURIComponent(csv)}>Exportar CSV (Excel)</a></div>}
         {section==='settings'&&<div className="fund-card"><h3>Acesso administrativo</h3><p>Conta autenticada: {user.email}</p><p>Administradores são autorizados pelo identificador Supabase na variável ADMIN_USER_IDS da Vercel. Alterações de acesso devem ser realizadas pelo responsável técnico.</p></div>}
         {['overview','donations','recurring'].includes(section||'')&&<><h2 style={{fontSize:30,margin:'24px 0 12px'}}>{section==='recurring'?'Registros de doações mensais':section==='overview'?'Doações recentes':'Histórico de doações'}</h2>{section==='recurring'&&<p>Exibe registros mensais existentes; não representa a situação atual de assinaturas Stripe.</p>}<div style={{overflowX:'auto',background:'white'}}><table style={{width:'100%',minWidth:650,textAlign:'left',fontSize:13}}><thead><tr>{['Data','Doador','Valor','Forma','Frequência','Status'].map(x=><th key={x} style={cell}>{x}</th>)}</tr></thead><tbody>{(section==='overview'?shown.slice(0,10):shown).map(r=><tr key={r.id}>{[day(r.created_at),r.donor_name||'—',money(r.amount_cents),methodName(r.payment_method),r.frequency==='monthly'?'Mensal':'Única',r.status==='paid'?'Pago':r.status].map((v,i)=><td key={i} style={cell}>{v}</td>)}</tr>)}</tbody></table>{!shown.length&&<p style={{padding:24}}>Nenhum registro neste filtro.</p>}</div></>}
+        </>}
         </>}
       </main>
     </div>
