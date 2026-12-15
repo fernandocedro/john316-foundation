@@ -28,7 +28,8 @@ async function login(form: FormData) {
   const client = await authClient(true);
   if (!client) redirect('/admin?error=config');
   const {data,error} = await client.auth.signInWithPassword({email:String(form.get('email') || ''),password:String(form.get('password') || '')});
-  if (error || !data.user || !(await allowed(data.user.id))) { await client.auth.signOut(); redirect('/admin?error=1'); }
+  if(error||!data.user){await client.auth.signOut({scope:'local'});redirect('/admin?error=credentials');}
+  if(!(await allowed(data.user.id))){await client.auth.signOut({scope:'local'});redirect('/admin?error=permission');}
   redirect('/admin?login=1');
 }
 async function logout() {
@@ -47,7 +48,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
     <p>Entre com sua conta autorizada.</p>
     {!client && <p className="admin-warning">Autenticação indisponível.</p>}
     {params.login && <p role="alert">A sessão não foi reconhecida após o login. Verifique se os cookies estão habilitados e se está utilizando o endereço correto.</p>}
-    {params.error && <p role="alert">Não foi possível entrar. Confira suas credenciais e permissões.</p>}
+    {params.error && <p role="alert">{params.error==='permission'?'Credenciais aceitas, mas o acesso administrativo não está autorizado. Solicite ao responsável a revisão das permissões.':params.error==='credentials'?'Não foi possível autenticar. Confira e-mail e senha.':'Não foi possível entrar. Confira suas credenciais e permissões.'}</p>}
     <form action={login} style={{display:'grid',gap:14}}><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" autoComplete="username" required/><label htmlFor="password">Senha</label><input id="password" name="password" type="password" autoComplete="current-password" required/><button className="btn btn-green" type="submit">Entrar</button></form>
     {user && <form action={logout}><button className="btn" type="submit">Sair da conta atual</button></form>}
   </div></div>;
