@@ -23,7 +23,7 @@ async function authClient(writable = false) {
   const jar = await cookies();
   return createServerClient(url, key, { cookies: { getAll: () => jar.getAll(), setAll: (values: {name: string; value: string; options: CookieOptions}[]) => { try { values.forEach(({name,value,options}) => jar.set(name,value,options)); } catch { if (writable) throw new Error('Session cookie write failed'); } } } });
 }
-async function allowed(id:string){return owner(id)||(await permissions(id)).length>0}
+async function allowed(id:string){return (await owner(id))||(await permissions(id)).length>0}
 async function login(form: FormData) {
   'use server';
   const client = await authClient(true);
@@ -53,7 +53,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{error?
     <form action={login} style={{display:'grid',gap:14}}><label htmlFor="email">E-mail</label><input id="email" name="email" type="email" autoComplete="username" required/><label htmlFor="password">Senha</label><input id="password" name="password" type="password" autoComplete="current-password" required/><button className="btn btn-green" type="submit">Entrar</button></form>
     {user && <form action={logout}><button className="btn" type="submit">Sair da conta atual</button></form>}
   </div></div>;
-  const grants=await permissions(user.id);const superadmin=owner(user.id);const access=(id:string)=>id==='team'?superadmin:['overview','donations','donors','recurring','reports','settings'].includes(id)?grants.includes('finance'):grants.includes(id as Permission);const choices=['overview','donations','donors','recurring','reports','settings','editor','media','videos','banners','pages','menus','news','site-settings','team'];const selected=params.section||(access('overview')?'overview':'workspace');if(selected!=='workspace'&&selected!=='account'&&(!choices.includes(selected)||!access(selected)))return <div className="admin-shell"><p>Acesso não autorizado.</p><a href="/admin">Voltar ao painel</a><form action={logout}><button>Sair</button></form></div>;
+  const grants=await permissions(user.id);const superadmin=await owner(user.id);const access=(id:string)=>id==='team'?superadmin:['overview','donations','donors','recurring','reports','settings'].includes(id)?grants.includes('finance'):grants.includes(id as Permission);const choices=['overview','donations','donors','recurring','reports','settings','editor','media','videos','banners','pages','menus','news','site-settings','team'];const selected=params.section||(access('overview')?'overview':'workspace');if(selected!=='workspace'&&selected!=='account'&&(!choices.includes(selected)||!access(selected)))return <div className="admin-shell"><p>Acesso não autorizado.</p><a href="/admin">Voltar ao painel</a><form action={logout}><button>Sair</button></form></div>;
   const live = params.mode === 'live' || (params.mode !== 'test' && process.env.VERCEL_ENV === 'production');
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
